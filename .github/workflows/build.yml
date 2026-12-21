@@ -1,4 +1,4 @@
-name: Build Semaphore with libssh
+name: Build Semaphore Community with libssh
 
 on:
   pull_request:
@@ -8,37 +8,87 @@ on:
 
 permissions:
   contents: read
-  packages: write
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    outputs:
+      amd64: ${{ steps.push.outputs.amd64 }}
+      arm64: ${{ steps.push.outputs.arm64 }}
+      version: ${{ steps.push.outputs.version }}
+      description: ${{ steps.push.outputs.description }}
     env:
-      IMAGE: ghcr.io/${{ github.repository_owner }}/semaphore-server-libssh:${{ github.sha }}
+      ARCH: ${{ matrix.arch }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build the server
+      - name: Build on the native runner
         run: |
-          docker build --platform linux/amd64 \
-            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+          docker build --provenance=false --platform "linux/$ARCH" \
+            --label "org.opencontainers.image.created=$(date -u +%FT%TZ)" \
+            --build-arg "SOURCE=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            --tag "$IMAGE" .
+            --tag "$IMAGE:$GITHUB_SHA-$ARCH" .
       - name: Test the offline runtime
         run: |
-          docker run --rm --network none --entrypoint sh "$IMAGE" -ec '
+          docker run --rm --network none --entrypoint sh "$IMAGE:$GITHUB_SHA-$ARCH" -ec '
             test "$(id -u)" = 1001
             semaphore version
             ansible --version
             python -c "from pylibsshext import session, scp, sftp"
             if pip show paramiko scp 2>/dev/null; then exit 1; fi
           '
-      - name: Publish the tested image
+      - name: Push the tested image
+        id: push
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          tag="$IMAGE:$GITHUB_SHA-$ARCH"
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$IMAGE"
-          docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$ARCH" = amd64 ]; then
+            docker inspect --format '{{json .Config.Labels}}' "$tag" |
+              jq -r '"version=" + .["org.opencontainers.image.version"], "description=" + .["org.opencontainers.image.description"]' >> "$GITHUB_OUTPUT"
+          fi
+
+  publish:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    concurrency: publish
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Publish the two tested digests
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AMD64: ${{ needs.build.outputs.amd64 }}
+          ARM64: ${{ needs.build.outputs.arm64 }}
+          VERSION: ${{ needs.build.outputs.version }}
+          DESCRIPTION: ${{ needs.build.outputs.description }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          tags=(--tag "$IMAGE:$GITHUB_SHA")
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            tags+=(--tag "$IMAGE:${VERSION:?}")
+          fi
+          docker buildx imagetools create "${tags[@]}" \
+            --annotation "index:org.opencontainers.image.description=${DESCRIPTION:?}" \
+            --metadata-file index.json "${AMD64:?}" "${ARM64:?}"
+          jq -er --arg image "$IMAGE" '.["containerimage.descriptor"].digest | select(.) | $image + "@" + .' index.json >> "$GITHUB_STEP_SUMMARY"
