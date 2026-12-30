@@ -6,8 +6,8 @@ LABEL maintainer="adthom" \
       org.opencontainers.image.url="$SOURCE" \
       org.opencontainers.image.vendor="adthom" \
       org.opencontainers.image.title="Semaphore UI Community with libssh" \
-      org.opencontainers.image.description="Semaphore UI Community with ansible-pylibssh for Ansible network automation. Paramiko is removed." \
-      org.opencontainers.image.licenses="MIT AND LGPL-2.1-or-later AND BSD-2-Clause"
+      org.opencontainers.image.description="Semaphore UI Community with ansible-pylibssh and pexpect for Ansible network automation. Paramiko is removed." \
+      org.opencontainers.image.licenses="MIT AND LGPL-2.1-or-later AND BSD-2-Clause AND ISC"
 
 # PyPI has no Alpine wheel. Keep the compiler and headers out of the runtime.
 USER root

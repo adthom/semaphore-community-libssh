@@ -1,6 +1,6 @@
 # Semaphore UI Community with libssh
 
-An unofficial [Semaphore UI Community](https://github.com/semaphoreui/semaphore) server for Linux AMD64 and ARM64. It includes libssh and ansible-pylibssh and removes Paramiko. Playbooks that require Paramiko need a different runtime.
+An unofficial [Semaphore UI Community](https://github.com/semaphoreui/semaphore) server for Linux AMD64 and ARM64. It includes libssh, ansible-pylibssh and pexpect for `ansible.builtin.expect` and removes Paramiko. Playbooks that require Paramiko need a different runtime.
 
 Use the [upstream Docker settings](https://semaphoreui.com/docs/admin-guide/installation/docker) with this image and select the transport in `ansible.cfg`.
 
@@ -13,4 +13,4 @@ The [build workflow](https://github.com/adthom/semaphore-community-libssh/action
 
 Build locally with `docker build -t semaphore-community-libssh .`.
 
-The [MIT license](LICENSE) covers the build files and Semaphore UI Community. The image license label also covers the added [Python binding](https://github.com/ansible/pylibssh/blob/v1.4.0/LICENSE.rst) and [libssh](https://www.libssh.org/). Other bundled packages retain their own licenses.
+The [MIT license](LICENSE) covers the build files and Semaphore UI Community. The image license label also covers the added [Python binding](https://github.com/ansible/pylibssh/blob/v1.4.0/LICENSE.rst), [libssh](https://www.libssh.org/) and the ISC-licensed pexpect and ptyprocess packages. Other bundled packages retain their own licenses.
