@@ -39,7 +39,9 @@ jobs:
             test "$(id -u)" = 1001
             semaphore version
             ansible --version
-            python -c "from pylibsshext import session, scp, sftp"
+            interpreter=$(head -1 "$(command -v ansible-playbook)" | cut -c3-)
+            "$interpreter" -c "from pylibsshext import session, scp, sftp"
+            "$interpreter" -c "import pexpect; assert pexpect.run(\"tty\").startswith(b\"/dev/pts/\")"
             if pip show paramiko scp 2>/dev/null; then exit 1; fi
           '
       - name: Push the tested image
