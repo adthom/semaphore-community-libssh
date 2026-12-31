@@ -1,4 +1,4 @@
-FROM semaphoreui/semaphore-community:v2.20.24@sha256:4bed5b01aaa1e8bacf6b01e963a8ef1f3d674109c838e000f15369588fbc3fc9
+FROM semaphoreui/semaphore-community:v2.20.26@sha256:0198cc8192bbb68a00061828593c809a063bf30d7c9667f08b54b1dae1699873
 
 ARG SOURCE=https://github.com/adthom/semaphore-community-libssh
 LABEL maintainer="adthom" \
